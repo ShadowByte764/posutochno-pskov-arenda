@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kvartiry-tatyany-pskov.genuineamity33.chatgpt.site/sitemap.xml
