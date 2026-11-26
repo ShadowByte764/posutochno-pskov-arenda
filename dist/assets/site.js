@@ -2,74 +2,17 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const header = document.querySelector('.site-header')
 const menu = document.querySelector('#mobile-nav')
 const toggle = document.querySelector('.menu-toggle')
-const hero = document.querySelector('.hero')
+const mapSource = new URL('pskov-map.geojson', document.currentScript.src)
 const sections = [...document.querySelectorAll('main .section[id]')]
-const navLinks = [...document.querySelectorAll('.main-nav a, .mobile-nav a')]
-let activeSection = ''
-const visualStops = [...document.querySelectorAll('.section-top, .reveal, .apartment-card, .detail-info, .detail-section, .review-grid > *, .contact-card, .faq details, .contact-section .faq, .map-layout, .city-card')]
-const narrow = matchMedia('(max-width: 770px)')
-const travel = value => Math.max(0, Math.min(1, value))
-function updateMotion() {
-  const allowed = !reduced.matches
-  document.documentElement.classList.toggle('scroll-effects', allowed)
-  const height = innerHeight
-  const scroll = window.scrollY
-  const distance = Math.max(1, document.documentElement.scrollHeight - height)
-  document.documentElement.style.setProperty('--page-read', travel(scroll / distance))
-  const current = sections.findLast(section => section.getBoundingClientRect().top <= height * .42)?.id ?? ''
-  if (current !== activeSection) {
-    activeSection = current
-    navLinks.forEach(link => {
-      const active = link.hash && link.hash === '#' + current
-      if (active) link.setAttribute('aria-current', 'location')
-      else link.removeAttribute('aria-current')
-    })
-  }
-  if (!allowed) return
-  const heroBox = hero?.getBoundingClientRect()
-  const positions = visualStops.map(element => [element, element.getBoundingClientRect().top])
-  if (heroBox) {
-    const stage = hero.querySelector('.hero-layout')
-    const length = Math.max(narrow.matches ? 320 : 430, heroBox.height - stage.offsetHeight)
-    const phase = travel((80 - heroBox.top) / length)
-    const ease = value => { const x = travel(value); return x * x * (3 - 2 * x) }
-    hero.classList.toggle('scene-out', phase > .53)
-    hero.style.setProperty('--scene', phase.toFixed(3))
-    hero.style.setProperty('--scene-open', ease(phase / .51).toFixed(3))
-    hero.style.setProperty('--scene-title-away', ease((phase - .04) / .42).toFixed(3))
-    hero.style.setProperty('--scene-caption', ease((phase - .27) / .24).toFixed(3))
-    hero.style.setProperty('--scene-second', ease((phase - .17) / .23).toFixed(3))
-    hero.style.setProperty('--scene-third', ease((phase - .57) / .3).toFixed(3))
-    hero.style.setProperty('--light-shift', (phase * 58).toFixed(2) + '%')
-  }
-  for (const [element, top] of positions) {
-    const sequence = element.matches('.review-grid > :nth-child(3n), .faq details:nth-of-type(3n)') ? .12 : .045
-    const staggered = element.matches('.apartment-card:nth-child(even), .city-card:nth-child(even) .reveal, .review-grid > *, .faq details')
-    const order = staggered && !narrow.matches ? sequence : 0
-    const entry = travel((height * (1.04 - order) - top) / (height * (narrow.matches ? .37 : .51)))
-    const eased = 1 - (1 - entry) ** 2
-    const focus = Math.max(-1, Math.min(1, (top - height * .31) / height))
-    element.style.setProperty('--enter', eased.toFixed(3))
-    element.style.setProperty('--focus', focus.toFixed(3))
-  }
+const links = [...document.querySelectorAll('.main-nav a, .mobile-nav a')]
+if ('IntersectionObserver' in window) {
+  const active = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) {
+      links.forEach(link => link.hash === '#' + entry.target.id ? link.setAttribute('aria-current','location') : link.removeAttribute('aria-current'))
+    }
+  }, {rootMargin:'-10% 0px -45%'})
+  sections.forEach(section => active.observe(section))
 }
-let scheduled = false
-
-function updateScroll() {
-  header.classList.toggle('compact', window.scrollY > 90)
-  updateMotion()
-  scheduled = false
-}
-function updateOnFrame() {
-  if (scheduled) return
-  scheduled = true
-  requestAnimationFrame(updateScroll)
-}
-addEventListener('scroll', updateOnFrame, { passive: true })
-addEventListener('resize', updateOnFrame, { passive: true })
-reduced.addEventListener('change', updateOnFrame)
-updateScroll()
-addEventListener('load', updateOnFrame, { once: true })
 
 function setMenu(open) {
   menu.hidden = !open
@@ -90,31 +33,6 @@ matchMedia('(max-width: 770px)').addEventListener('change', event => {
   if (!event.matches) setMenu(false)
 })
 
-const filterRow = document.querySelector('.filter-row')
-if (filterRow) {
-  const buttons = [...filterRow.querySelectorAll('[data-filter]')]
-  const cards = [...document.querySelectorAll('[data-card]')]
-  const grid = document.querySelector('.apartment-grid')
-  let animation
-  filterRow.addEventListener('click', event => {
-    const button = event.target.closest('[data-filter]')
-    if (!button || button.getAttribute('aria-pressed') === 'true') return
-    const key = button.dataset.filter
-    buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
-    let count = 0
-    for (const card of cards) {
-      const match = key === 'all' || (key === 'center' ? card.dataset.district === 'Центр' : card.dataset.guests === key)
-      card.hidden = !match
-      if (match) count++
-    }
-    filterRow.querySelector('[data-count]').textContent = count === 1 ? '1 квартира' : count + ' квартиры'
-    updateOnFrame()
-    grid.classList.remove('filtering')
-    cancelAnimationFrame(animation)
-    animation = requestAnimationFrame(() => grid.classList.add('filtering'))
-  })
-}
-
 const gallery = document.querySelector('[data-gallery]')
 if (gallery) {
   const thumbs = [...gallery.querySelectorAll('[data-thumb]')]
@@ -133,15 +51,16 @@ if (gallery) {
     if (mainPhoto.getAttribute('src') !== src) {
       mainPhoto.classList.remove('frame-change')
       mainPhoto.src = src
-      mainPhoto.alt = alt + ', фото ' + (selected + 1)
+      mainPhoto.alt = thumbs[selected].dataset.alt || alt
       requestAnimationFrame(() => mainPhoto.classList.add('frame-change'))
     }
     thumbs.forEach((thumb, i) => {
       if (thumb instanceof HTMLButtonElement) thumb.setAttribute('aria-pressed', String(i === selected))
     })
     if (dialog.open) {
+      if(fullPhoto.getAttribute('src') !== src && !reduced.matches) fullPhoto.animate([{opacity:.48,transform:'scale(.985)'},{opacity:1,transform:'none'}],{duration:230})
       fullPhoto.src = src
-      fullPhoto.alt = alt + ', фото ' + (selected + 1)
+      fullPhoto.alt = thumbs[selected].dataset.alt || alt
       count.textContent = (selected + 1) + ' из ' + thumbs.length
     }
   }
@@ -184,7 +103,7 @@ const vectorStyle = feature => {
   return { color: kind === 'tertiary' ? '#8c7d6e' : '#645650', weight: kind === 'tertiary' ? 2.1 : 1.25, opacity: .88 }
 }
 function fetchBaseMap() {
-  baseMapData ??= fetch('/posutochno-pskov-arenda/assets/pskov-map.geojson').then(response => {
+  baseMapData ??= fetch(mapSource).then(response => {
     if (!response.ok) throw new Error('Map data is unavailable')
     return response.json()
   })
@@ -195,45 +114,47 @@ for (const frame of document.querySelectorAll('.map-frame')) {
   const notice = frame.querySelector('.map-fallback')
   const view = frame.querySelector('[data-map]')
   const items = [...frame.querySelectorAll('[data-marker]')]
-  function initializeMap() {
+  async function initializeMap() {
+    if (!window.L) {
+      try {
+        await new Promise((resolve,reject)=>{
+          const script=document.createElement('script')
+          script.src=new URL('leaflet.js',mapSource)
+          script.onload=resolve
+          script.onerror=reject
+          document.head.append(script)
+        })
+      } catch {notice.textContent='Откройте адрес в Яндекс Картах по ссылке рядом.';return}
+    }
     const L = window.L
     const fallback = 'Карта недоступна. Откройте адрес или маршрут по ссылкам рядом.'
     if (!L) {
       notice.textContent = fallback
       return
     }
-    const map = L.map(view, { scrollWheelZoom: false, minZoom: 11, maxZoom: 19 })
+    const map = L.map(view, { scrollWheelZoom: false, minZoom: 12, maxZoom: 17, maxBounds:[[57.77,28.20],[57.87,28.41]], maxBoundsViscosity:1 })
     const markers = new Map()
     const vectorPane = map.createPane('localMap')
     vectorPane.style.zIndex = '180'
-    let vectorLayer
-    let tileLoaded = false
+    map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>')
     fetchBaseMap().then(data => {
-      if (tileLoaded) return
-      vectorLayer = L.geoJSON(data, { pane: 'localMap', interactive: false, style: vectorStyle }).addTo(map)
+      L.geoJSON(data, { pane: 'localMap', interactive: false, style: vectorStyle }).addTo(map)
       notice.hidden = true
     }).catch(() => {
-      if (!tileLoaded) notice.textContent = fallback
+      notice.textContent = fallback
     })
     const points = items.map(item => [Number(item.dataset.lat), Number(item.dataset.lng)])
     if (points.length === 1) map.setView(points[0], 16)
     else map.fitBounds(points, { padding: [37, 43], maxZoom: 15 })
-    const tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      maxZoom: 19
-    })
-    tileLayer.on('tileload', () => {
-      tileLoaded = true
-      notice.hidden = true
-    })
-    tileLayer.on('tileerror', () => {
-      if (!tileLoaded && !vectorLayer) notice.textContent = fallback
-    })
-    tileLayer.addTo(map)
+    const reset = frame.closest('.map-layout').querySelector('.map-reset')
+    if (reset && points.length>1) {
+      reset.hidden=false
+      reset.onclick=()=>{map.closePopup();map.fitBounds(points,{padding:[37,43],maxZoom:15,animate:false})}
+    }
     for (const [index, item] of items.entries()) {
       const icon = L.divIcon({
-        className: 'map-marker', iconSize: [29, 29], popupAnchor: [0, -13],
-        html: '<span aria-hidden="true">⌂</span>'
+        className: item.hasAttribute('data-place') ? 'sight-marker' : 'map-marker', iconSize: [29, 29], popupAnchor: [0, -13],
+        html: item.hasAttribute('data-place') ? '<span aria-hidden="true">◇</span>' : '<span aria-hidden="true">⌂</span>'
       })
       const marker = L.marker(points[index], { icon, title: item.dataset.title, alt: item.dataset.title })
         .bindPopup(() => item.content.firstElementChild.cloneNode(true), { minWidth: 155 })
