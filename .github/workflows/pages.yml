@@ -27,7 +27,7 @@ jobs:
       - name: Build static pages
         run: node build.mjs
         env:
-          SITE_ORIGIN: https://shadowbyte764.github.io
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || format('https://{0}.github.io', github.repository_owner) }}
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
