@@ -27,7 +27,8 @@ jobs:
       - name: Build static pages
         run: node build.mjs
         env:
-          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || format('https://{0}.github.io', github.repository_owner) }}
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+          BASE_PATH: ${{ vars.BASE_PATH || format('/{0}', github.event.repository.name) }}
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

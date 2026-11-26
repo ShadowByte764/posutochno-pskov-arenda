@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { apartments, brand, city, phone, priceNote, profile, questions, sharedAmenities, tel } from './data.mjs'
 
 const origin = process.env.SITE_ORIGIN || 'https://kvartiry-tatyany-pskov.genuineamity33.chatgpt.site'
+const basePath = (process.env.BASE_PATH || '').replace(/\/$/, '')
 const assets = (await readdir('dist/assets')).sort((first, second) => first.localeCompare(second, 'en', { numeric: true }))
 const geo = {
   zapadnaya: [57.8162198, 28.2833260],
@@ -43,7 +44,8 @@ const footer = isHome => `<footer><div class="shell footer-inner"><a href="/" cl
 function page({title, description, picture, content, pathname = '/', isHome = false, data = null}) {
   const canonical = origin + pathname
   const schema = data ? `<script type="application/ld+json">${JSON.stringify(data)}</script>` : ''
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0b0d"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="website"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="${brand}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${origin + picture}"><meta name="twitter:card" content="summary_large_image"><link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/assets/site.css"><link rel="stylesheet" href="/assets/leaflet.css"><script defer src="/assets/leaflet.js"></script><script defer src="/assets/site.js"></script>${schema}</head><body class="${isHome ? 'home' : 'apartment'}">${header(isHome)}<main id="main">${content}</main>${footer(isHome)}</body></html>`
+  const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0b0d"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="website"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="${brand}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${origin + picture}"><meta name="twitter:card" content="summary_large_image"><link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/assets/site.css"><link rel="stylesheet" href="/assets/leaflet.css"><script defer src="/assets/leaflet.js"></script><script defer src="/assets/site.js"></script>${schema}</head><body class="${isHome ? 'home' : 'apartment'}">${header(isHome)}<main id="main">${content}</main>${footer(isHome)}</body></html>`
+  return basePath ? html.replace(/(href|src)="\//g, `$1="${basePath}/`) : html
 }
 
 function catalogCard(apt, index) {
@@ -103,3 +105,7 @@ await writeFile('dist/licenses/index.html', page({title:'Лицензии · К�
 const routes = ['/', ...apartments.map(pathFor)]
 await writeFile('dist/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + routes.map(route=>`<url><loc>${origin + route}</loc></url>`).join('') + '</urlset>')
 await writeFile('dist/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`)
+if (basePath) {
+  const script = await readFile('dist/assets/site.js', 'utf8')
+  await writeFile('dist/assets/site.js', script.replace("fetch('/assets/pskov-map.geojson')", `fetch('${basePath}/assets/pskov-map.geojson')`), 'utf8')
+}

@@ -184,7 +184,7 @@ const vectorStyle = feature => {
   return { color: kind === 'tertiary' ? '#8c7d6e' : '#645650', weight: kind === 'tertiary' ? 2.1 : 1.25, opacity: .88 }
 }
 function fetchBaseMap() {
-  baseMapData ??= fetch('/assets/pskov-map.geojson').then(response => {
+  baseMapData ??= fetch('/posutochno-pskov-arenda/assets/pskov-map.geojson').then(response => {
     if (!response.ok) throw new Error('Map data is unavailable')
     return response.json()
   })
