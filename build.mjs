@@ -1,12 +1,20 @@
-import { transform } from 'esbuild'
+import { build, transform } from 'esbuild'
 import { filters, opening, inquiry, icon, photoAlt } from './studio.mjs'
-import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { apartments, brand, city, phone, priceNote, questions, sharedAmenities, tel } from './data.mjs'
 
 const siteUrl = new URL(process.env.SITE_ORIGIN || 'https://kvartira-pskov.ru')
 const basePath = (process.env.BASE_PATH ?? siteUrl.pathname).replace(/\/+$/, '')
 const origin = siteUrl.origin + basePath
+await build({
+  entryPoints: ['motion/film.mjs'],
+  outfile: 'dist/assets/film.min.js',
+  bundle: true,
+  format: 'esm',
+  target: 'es2022',
+  supported: { 'template-literal': false },
+  minify: true
+})
 // Keep readable sources alongside the dependency-free static build.
 for (const [extension, names] of [['css',['site','studio']],['js',['site','studio']]]) {
   const source = (await Promise.all(names.map(name => readFile(`dist/assets/${name}.${extension}`, 'utf8')))).join('\n;\n')
@@ -27,7 +35,7 @@ const photoSources = {
   kommunalnaya: { title: 'Коммунальная ул., 52', url: apartments.find(apt => apt.id === 'kommunalnaya').ostrovok },
   truda: { title: 'ул. Труда, 7', url: 'https://pskov.olan.ru/day-flat/one-room/115847082-33-0-m-etazh-1-4-3300-rub-ul-truda' }
 }
-const nav = [['apartments','Квартиры'],['map','Карта'],['reviews','Отзывы'],['pskov','Псков'],['contacts','Контакты']]
+const nav = [['apartments','Квартиры'],['pskov','Псков'],['map','Карта'],['reviews','Отзывы'],['contacts','Контакты']]
 const star = '<span aria-hidden="true">★</span>'
 const cash = value => new Intl.NumberFormat('ru-RU').format(value) + ' ₽'
 const esc = value => String(value).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]))
@@ -53,19 +61,21 @@ const footer = isHome => `<footer><div class="shell footer-inner"><a href="/" cl
 function page({title, description, picture, content, pathname = '/', isHome = false, data = null}) {
   const canonical = origin + pathname
   const schema = data ? `<script type="application/ld+json">${JSON.stringify(data)}</script>` : ''
-  const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0b0d"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="website"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="${brand}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${origin + picture}"><meta name="twitter:card" content="summary_large_image"><link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/assets/stays.min.css"><link rel="stylesheet" href="/assets/leaflet.css"><script defer src="/assets/stays.min.js"></script>${schema}</head><body class="${isHome ? 'home' : 'apartment'}">${header(isHome)}<main id="main">${content}</main>${footer(isHome)}</body></html>`
-  return basePath ? html.replace(/(href|src)="\//g, `$1="${basePath}/`) : html
+  const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172632"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="website"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="${brand}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${origin + picture}"><meta name="twitter:card" content="summary_large_image"><link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/assets/stays.min.css"><link rel="stylesheet" href="/assets/leaflet.css"><script defer src="/assets/stays.min.js"></script>${schema}</head><body class="${isHome ? 'home' : 'apartment'}">${header(isHome)}<main id="main">${content}</main>${footer(isHome)}</body></html>`
+  return basePath ? html.replace(/(href|src|data-src)="\//g, `$1="${basePath}/`) : html
 }
 
-function catalogCard(apt, index) {
+function catalogCard(apt) {
   const frames = photos(apt)
-  return `<article class="apartment-card" data-card data-guests="${apt.guests}" data-district="${apt.district}" style="--delay:${index % 2 * 90}ms"><div class="card-media"><a href="${pathFor(apt)}" class="card-image reveal" aria-label="${apt.label}">${image(frames[0], photoAlt(apt,0))}</a>${frames.length>1 ? `<div class="photo-switch" data-alts="${esc(JSON.stringify(frames.map((_,i)=>photoAlt(apt,i))))}" data-frames="${frames.join(',')}"><button type="button" data-dir="-1" aria-label="Предыдущее фото">‹</button><span>1 / ${frames.length}</span><button type="button" data-dir="1" aria-label="Следующее фото">›</button></div>` : ''}</div><div class="card-body"><div class="card-meta"><span>${apt.district}</span></div><h3><a href="${pathFor(apt)}">${apt.street}</a></h3><p>${apt.rooms === 2 ? 'Двухкомнатная' : 'Однокомнатная'} <span class="dot">·</span> ${apt.area} м² <span class="dot">·</span> до ${apt.guests} гостей</p><div class="card-comfort"><span>${icon("wifi")} Wi-Fi</span><span>${icon("kitchen")} Кухня</span></div><div class="card-actions">${price(apt)}<a class="button button-line" href="${pathFor(apt)}">Подробнее</a></div></div></article>`
+  const switcher = frames.length > 1 ? `<div class="photo-switch" data-alts="${esc(JSON.stringify(frames.map((_, i) => photoAlt(apt, i))))}" data-frames="${frames.join(',')}"><button type="button" data-dir="-1" aria-label="Предыдущее фото">‹</button><span aria-live="polite">1 / ${frames.length}</span><button type="button" data-dir="1" aria-label="Следующее фото">›</button></div>` : ''
+  return `<article id="exhibit-${apt.id}" class="apartment-card" data-card data-id="${apt.id}" data-guests="${apt.guests}" data-district="${apt.district}"><div class="card-media"><a href="${pathFor(apt)}" class="card-image" aria-label="${apt.label}">${image(frames[0], photoAlt(apt, 0))}</a>${switcher}</div><div class="card-body"><div class="card-meta">${apt.district}</div><h3><a href="${pathFor(apt)}">${apt.street}</a></h3><p>${apt.rooms === 2 ? 'Двухкомнатная' : 'Однокомнатная'} · ${apt.area} м² · до ${apt.guests} гостей</p><p class="card-intro">${apt.intro}</p><div class="card-comfort"><span>${icon('wifi')} Wi-Fi</span><span>${icon('kitchen')} Кухня</span></div><div class="card-actions">${price(apt)}<a class="button button-line" href="${pathFor(apt)}">О квартире</a><a class="button button-gold" href="#inquiry" data-book="${apt.id}" data-magnet>Узнать свободные даты</a></div></div></article>`
 }
 
-const cityWidth = {'kremlin': 1600, 'embankments': 1440, 'chambers': 1280, 'mirozh': 1600}
+const cityWidth = {kremlin: 1600, embankments: 1440, chambers: 1280, mirozh: 1600}
 function landmark(place) {
   const photo = place.id + '.webp'
-  return `<article class="city-card"><div class="city-picture reveal">${existsSync('dist/assets/' + photo) ? image(photo, place.title, false, `srcset="${basePath}/assets/small-${photo} 640w, ${basePath}/assets/${photo} ${cityWidth[place.id]}w" sizes="${place.id==='kremlin'?'90vw':'(max-width:600px) 92vw, 33vw'}"`) : ''}</div><div class="city-copy"><h3>${place.title}</h3><p>${place.text}</p>${ext('Найти на карте', maps(place.destination), 'text-link')}</div></article>`
+  const responsive = `srcset="${basePath}/assets/small-${photo} 640w, ${basePath}/assets/${photo} ${cityWidth[place.id]}w" sizes="(max-width:700px) 100vw, 85vw"`
+  return `<article class="city-card" id="story-${place.id}" data-story data-id="${place.id}"><div class="city-picture">${image(photo, place.title, false, responsive)}</div><div class="city-copy"><h3>${place.title}</h3><p>${place.text}</p><div class="city-links"><a class="text-link" href="#map" data-map-story="${place.id}">Показать рядом с квартирами</a>${ext('Яндекс Карты', maps(place.destination), 'text-link')}</div></div></article>`
 }
 
 const featured = apartments[0]
@@ -77,11 +87,11 @@ const faq = questions.map(([question, answer, apartmentIds = []]) => {
   return `<details><summary>${esc(question)}</summary><p>${esc(answer)}</p>${related.length ? `<p>${related.join(' · ')}</p>` : ''}</details>`
 }).join('')
 const home = `
-${opening(featured, pathFor(featured))}
-<section id="apartments" class="shell section catalog"><div class="section-top"><h2>Квартиры посуточно</h2></div>${filters()}<div class="apartment-grid">${apartments.map(catalogCard).join('')}</div><p class="empty-state" hidden>В этом районе нет квартир для такого числа гостей. Выберите другой район или сбросьте фильтры.</p><p class="note">${priceNote}</p></section>
-<section id="map" class="section map-section"><div class="shell"><div class="section-top"><h2>На карте</h2><p>Сравните адреса и постройте маршрут до квартиры.</p></div>${mapBlock(apartments)}</div></section>
+${opening(basePath)}
+<section id="apartments" class="section catalog"><div class="shell"><div class="section-top"><h2>Квартиры<br>посуточно</h2><p>Выберите адрес по району, числу гостей и фотографиям интерьера.</p></div>${filters()}<nav class="exhibit-nav" aria-label="Адреса квартир">${apartments.map(apt => `<a href="#exhibit-${apt.id}" data-exhibit="${apt.id}"><span>${apt.street}</span><small>${apt.district}</small></a>`).join('')}</nav><div class="apartment-grid" data-exhibition>${apartments.map(catalogCard).join('')}</div><p class="empty-state" hidden>В этом районе нет квартир для такого числа гостей. Выберите другой район или сбросьте фильтры.</p><p class="note">${priceNote}</p></div></section>
+<section id="pskov" class="section city-section"><div class="shell"><div class="section-top"><h2>Выйти<br>в Псков</h2><div><p>От стен Крома к тихим набережным и музейному кварталу.</p>${ext('Псковский музей-заповедник', 'https://museumpskov.ru/locations', 'text-link')}</div></div><div class="city-guide"><nav class="story-nav" aria-label="Места в Пскове">${city.map(place => `<a href="#story-${place.id}" data-story-link="${place.id}">${place.title}</a>`).join('')}</nav><div class="city-grid" data-city>${city.map(landmark).join('')}</div></div></div></section>
+<section id="map" class="section map-section"><div class="shell"><div class="section-top"><h2>Псков на карте</h2><p>Сравните адреса и постройте маршрут до квартиры.</p></div>${mapBlock(apartments)}</div></section>
 <section id="reviews" class="shell section"><div class="section-top"><h2>Отзывы гостей</h2></div><div class="review-grid home-reviews">${apartments.map(apt => `<div><a href="${pathFor(apt)}#guest-reviews" class="review-address">${apt.street}</a>${review(apt.reviews.find(item => item[2] === 5))}</div>`).join('')}</div></section>
-<section id="pskov" class="section city-section"><div class="shell"><div class="section-top"><h2>Прогулки по Пскову</h2>${ext('Псковский музей-заповедник', 'https://museumpskov.ru/locations', 'text-link')}</div><div class="city-grid">${city.map(landmark).join('')}</div></div></section>
 <section id="contacts" class="shell section contact-section"><div class="section-top"><h2>Контакты</h2></div><div class="contact-layout">${inquiry(apartments,null,phone,tel)}<div class="faq"><h3>Частые вопросы</h3>${faq}</div></div></section><div class="mobile-booking"><span>Даты поездки</span><a class="button button-gold" href="#inquiry">Бронирование</a></div>`
 const homeStructuredData = {
   '@context': 'https://schema.org',
@@ -113,7 +123,7 @@ function detail(apt) {
   <button type="button" class="gallery-stage" data-open-gallery aria-label="Открыть полноэкранный просмотр">${image(frames[0], photoAlt(apt,0), true, 'data-main-photo')}<span>На весь экран</span></button>
   ${frames.length > 1 ? `<div class="thumbnails" aria-label="Выбрать фотографию">${frames.map((frame,i)=>`<button type="button" data-thumb="${i}" data-alt="${esc(photoAlt(apt,i))}" data-src="${assetPath(frame)}" aria-label="Фото ${i+1}" aria-pressed="${i===0}">${image(assets.includes('thumb-'+frame) ? 'thumb-'+frame : frame,'')}</button>`).join('')}</div>` : `<span data-thumb="0" data-src="${assetPath(frames[0])}" hidden></span>`}
   <p class="note">${imageNote}</p>
-  <dialog data-lightbox aria-label="Полноэкранный просмотр квартиры"><div class="lightbox-inner"><button class="icon-button light-close" type="button" data-close-gallery aria-label="Закрыть">×</button><img data-full-photo alt="Квартира ${apt.street}">${frames.length > 1 ? '<button class="icon-button light-prev" type="button" data-step="-1" aria-label="Предыдущее фото">‹</button><button class="icon-button light-next" type="button" data-step="1" aria-label="Следующее фото">›</button>' : ''}<span data-photo-count aria-live="polite"></span></div></dialog>
+  <dialog data-lightbox aria-label="Полноэкранный просмотр квартиры"><div class="lightbox-inner"><button class="icon-button light-close" type="button" data-close-gallery aria-label="Закрыть">×</button><div class="lightbox-media"><img data-full-photo alt="Квартира ${apt.street}"></div>${frames.length > 1 ? '<button class="icon-button light-prev" type="button" data-step="-1" aria-label="Предыдущее фото">‹</button><button class="icon-button light-next" type="button" data-step="1" aria-label="Следующее фото">›</button>' : ''}<span data-photo-count aria-live="polite"></span></div></dialog>
  </section>
  <aside class="booking"><div class="booking-card">${price(apt)}<p class="note">${priceNote}</p><dl><div><dt>Залог</dt><dd>${cash(apt.deposit)}</dd></div><div><dt>Заезд</dt><dd>с 14:00</dd></div><div><dt>Выезд</dt><dd>до 12:00</dd></div></dl><a href="#inquiry" class="button button-gold">Выбрать даты</a><a class="text-link" href="${tel}">Позвонить Татьяне</a>${apt.ostrovok ? ext('Смотреть на Островке', apt.ostrovok, 'button button-ghost booking-alternative') : ''}</div></aside>
  <section class="about"><h2>О квартире</h2><p>${apt.intro}</p><dl class="facts"><div><dt>Площадь</dt><dd>${apt.area} м²</dd></div><div><dt>Гостей</dt><dd>до ${apt.guests}</dd></div><div><dt>Комнат</dt><dd>${apt.rooms}</dd></div><div><dt>Этаж</dt><dd>${apt.floor}</dd></div></dl><p class="note">${apt.beds}. Лифта нет.</p></section></div>

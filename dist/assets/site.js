@@ -1,5 +1,4 @@
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-const header = document.querySelector('.site-header')
 const menu = document.querySelector('#mobile-nav')
 const toggle = document.querySelector('.menu-toggle')
 const mapSource = new URL('pskov-map.geojson', document.currentScript.src)
@@ -46,21 +45,21 @@ if (gallery) {
   let selected = 0
   let startX = null
   function select(index) {
+    const lastSelected = selected
     selected = (index + thumbs.length) % thumbs.length
     const src = thumbs[selected].dataset.src
-    if (mainPhoto.getAttribute('src') !== src) {
-      mainPhoto.classList.remove('frame-change')
-      mainPhoto.src = src
-      mainPhoto.alt = thumbs[selected].dataset.alt || alt
-      requestAnimationFrame(() => mainPhoto.classList.add('frame-change'))
-    }
+    const source = new URL(src, location.href).href
+    const description = thumbs[selected].dataset.alt || alt
+    const direction = index > lastSelected ? 1 : -1
+    swapPhoto(mainPhoto, source, description, direction)
     thumbs.forEach((thumb, i) => {
       if (thumb instanceof HTMLButtonElement) thumb.setAttribute('aria-pressed', String(i === selected))
     })
     if (dialog.open) {
-      if(fullPhoto.getAttribute('src') !== src && !reduced.matches) fullPhoto.animate([{opacity:.48,transform:'scale(.985)'},{opacity:1,transform:'none'}],{duration:230})
-      fullPhoto.src = src
-      fullPhoto.alt = thumbs[selected].dataset.alt || alt
+      if (!fullPhoto.getAttribute('src')) {
+        fullPhoto.src = source
+        fullPhoto.alt = description
+      } else swapPhoto(fullPhoto, source, description, direction)
       count.textContent = (selected + 1) + ' из ' + thumbs.length
     }
   }
@@ -114,6 +113,16 @@ for (const frame of document.querySelectorAll('.map-frame')) {
   const notice = frame.querySelector('.map-fallback')
   const view = frame.querySelector('[data-map]')
   const items = [...frame.querySelectorAll('[data-marker]')]
+  let requestedMarker
+  let focusMarker
+  let initialization
+  const startMap = () => (initialization ??= initializeMap())
+  document.addEventListener('pskov:map-focus', event => {
+    if (!items.some(item => item.dataset.id === event.detail)) return
+    requestedMarker = event.detail
+    if (focusMarker) focusMarker(requestedMarker)
+    else startMap()
+  })
   async function initializeMap() {
     if (!window.L) {
       try {
@@ -162,22 +171,25 @@ for (const frame of document.querySelectorAll('.map-frame')) {
       marker.getElement().setAttribute('aria-label', item.dataset.title)
       markers.set(item.dataset.id, marker)
     }
+    focusMarker = (id, scroll = false) => {
+      const marker = markers.get(id)
+      if (!marker) return
+      map.setView(marker.getLatLng(), 16, { animate: false })
+      marker.openPopup()
+      if (scroll) view.scrollIntoView({ block: 'nearest', behavior: reduced.matches ? 'instant' : 'smooth' })
+    }
+    if (requestedMarker) focusMarker(requestedMarker)
     for (const button of frame.closest('.map-layout').querySelectorAll('[data-focus-map]')) {
       button.hidden = false
-      button.addEventListener('click', () => {
-        const marker = markers.get(button.dataset.focusMap)
-        map.setView(marker.getLatLng(), 16, { animate: false })
-        marker.openPopup()
-        view.scrollIntoView({ block: 'nearest', behavior: reduced.matches ? 'instant' : 'smooth' })
-      })
+      button.addEventListener('click', () => focusMarker(button.dataset.focusMap, true))
     }
   }
   if (window.IntersectionObserver) {
     const observer = new IntersectionObserver(entries => {
       if (!entries[0].isIntersecting) return
       observer.disconnect()
-      initializeMap()
+      startMap()
     }, { rootMargin: '240px' })
     observer.observe(frame)
-  } else initializeMap()
+  } else startMap()
 }

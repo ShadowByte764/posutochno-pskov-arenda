@@ -68,7 +68,7 @@ for name in ("stays.min.css", "leaflet.css"):
     css = (dist / "assets" / name).read_text(encoding="utf-8")
     for reference in re.findall(r"url\(\s*['\"]?([^\s'\")]+)", css):
         check_url(reference, assets_url + name, resource=True)
-for name in ("leaflet.js", "pskov-map.geojson"):
+for name in ("leaflet.js", "pskov-map.geojson", "film.min.js", "blue-hour.glb"):
     check_url(name, assets_url, resource=True)
 
 sitemap = ElementTree.parse(dist / "sitemap.xml")
