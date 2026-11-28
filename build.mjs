@@ -20,7 +20,7 @@ const geo = {
   sovetskaya: [57.8180902, 28.3324085],
   truda: [57.8232520, 28.3344402]
 }
-const homeDescription = 'Квартиры Татьяны в Пскове посуточно. Четыре адреса, фотографии, условия проживания и отзывы. Чтобы забронировать, позвоните.'
+const homeDescription = 'Снимите квартиру посуточно в Пскове у Татьяны. Четыре адреса в центре, Завеличье и Запсковье. Фото, цены и условия проживания.'
 const credits = JSON.parse(await import('node:fs/promises').then(fs => fs.readFile('credits.json', 'utf8')).catch(() => '{}'))
 const photoSources = {
   zapadnaya: { title: 'Западная ул., 8', original: true, url: 'https://pskov.olan.ru/day-flat/two-rooms/124954403-60-0-m-etazh-3-5-4000-rub-ul-zapadnaya' },
@@ -71,12 +71,12 @@ function landmark(place) {
 const featured = apartments[0]
 const home = `
 ${opening(featured, pathFor(featured))}
-<section id="apartments" class="shell section catalog"><div class="section-top"><h2>Выберите квартиру</h2></div>${filters()}<div class="apartment-grid">${apartments.map(catalogCard).join('')}</div><p class="empty-state" hidden>В этом районе нет квартир для такого числа гостей. Выберите другой район или сбросьте фильтры.</p><p class="note">${priceNote}</p></section>
+<section id="apartments" class="shell section catalog"><div class="section-top"><h2>Квартиры посуточно</h2></div>${filters()}<div class="apartment-grid">${apartments.map(catalogCard).join('')}</div><p class="empty-state" hidden>В этом районе нет квартир для такого числа гостей. Выберите другой район или сбросьте фильтры.</p><p class="note">${priceNote}</p></section>
 <section id="map" class="section map-section"><div class="shell"><div class="section-top"><h2>На карте</h2><p>Сравните адреса и постройте маршрут до квартиры.</p></div>${mapBlock(apartments)}</div></section>
 <section id="reviews" class="shell section"><div class="section-top"><h2>Отзывы гостей</h2></div><div class="review-grid home-reviews">${apartments.map(apt => `<div><a href="${pathFor(apt)}#guest-reviews" class="review-address">${apt.street}</a>${review(apt.reviews.find(item => item[2] === 5))}</div>`).join('')}</div></section>
 <section id="pskov" class="section city-section"><div class="shell"><div class="section-top"><h2>Прогулки по Пскову</h2>${ext('Псковский музей-заповедник', 'https://museumpskov.ru/locations', 'text-link')}</div><div class="city-grid">${city.map(landmark).join('')}</div></div></section>
 <section id="contacts" class="shell section contact-section"><div class="section-top"><h2>Контакты</h2></div><div class="contact-layout">${inquiry(apartments,null,phone,tel)}<div class="faq"><h3>Частые вопросы</h3>${questions.map(([question,answer]) => `<details><summary>${question}</summary><p>${answer}</p></details>`).join('')}</div></div></section><div class="mobile-booking"><span>Даты поездки</span><a class="button button-gold" href="#inquiry">Бронирование</a></div>`
-await writeFile('dist/index.html', page({title:'Квартиры в Пскове посуточно · Татьяна',description:homeDescription,picture:cover(featured),content:home,isHome:true,data:{"@context":"https://schema.org","@type":"ItemList",name:"Посуточные квартиры в Пскове",itemListElement:apartments.map((a,i)=>({"@type":"ListItem",position:i+1,url:origin+pathFor(a),name:a.label}))}}), 'utf8')
+await writeFile('dist/index.html', page({title:'Квартиры посуточно в Пскове — У Татьяны',description:homeDescription,picture:cover(featured),content:home,isHome:true,data:{"@context":"https://schema.org","@type":"ItemList",name:"Посуточные квартиры в Пскове",itemListElement:apartments.map((a,i)=>({"@type":"ListItem",position:i+1,url:origin+pathFor(a),name:a.label}))}}), 'utf8')
 
 function detail(apt) {
   const frames = photos(apt)
@@ -99,7 +99,7 @@ function detail(apt) {
 
 for (const apt of apartments) {
   const pathname = pathFor(apt)
-  const description = `${apt.label}, Псков. ${apt.area} м², до ${apt.guests} гостей, от ${cash(apt.price)} за сутки. Фото и условия проживания. Чтобы уточнить даты и забронировать, позвоните.`
+  const description = `Квартира посуточно в Пскове, ${apt.street}. ${apt.area} м², до ${apt.guests} гостей, от ${cash(apt.price)} за сутки. Фото, условия и бронирование по телефону.`
   const structured = {
     '@context':'https://schema.org', '@type':'Apartment', name:apt.label, description,
     url:origin+pathname, image:photos(apt).map(photo=>origin+assetPath(photo)),
@@ -108,7 +108,7 @@ for (const apt of apartments) {
     address:{'@type':'PostalAddress',addressLocality:'Псков',streetAddress:apt.street,addressCountry:'RU'}
   }
   await mkdir('dist'+pathname, {recursive:true})
-  await writeFile('dist'+pathname+'index.html', page({title:apt.label+' · Псков посуточно',description,picture:cover(apt),content:detail(apt),pathname,data:structured}), 'utf8')
+  await writeFile('dist'+pathname+'index.html', page({title:apt.searchTitle,description,picture:cover(apt),content:detail(apt),pathname,data:structured}), 'utf8')
 }
 const availableCredits = Object.entries(credits).filter(([id]) => assets.includes(id + '.webp'))
 const licenseContent = `<section class="shell section licenses"><h1>Лицензии</h1><h2>Фотографии Пскова</h2><ul>${availableCredits.map(([id, credit]) => `<li>${city.find(place => place.id === id).title} — ${ext(esc(credit.author),credit.source,'text-link')}, ${ext(credit.license,credit.licenseUrl,'text-link')}. Изображение уменьшено, распространяется на условиях исходной лицензии.</li>`).join('')}</ul><h2>Фотографии квартир</h2><ul>${Object.entries(photoSources).filter(([id]) => photos({id}).length > 1).map(([, source]) => `<li>${ext(source.title,source.url,'text-link')}${source.original ? ' — фотографии из файлов владельца.' : ''}</li>`).join('')}<li>Фотографии, доступные во вложенных скриншотах объявлений, подписаны в галереях квартир.</li></ul><h2>Карта</h2><p>Картографические данные — ${ext('OpenStreetMap','https://www.openstreetmap.org/copyright','text-link')}. ${ext('Локальная подложка Пскова','/assets/pskov-map.geojson','text-link')} доступна по ${ext('ODbL','https://opendatacommons.org/licenses/odbl/1-0/','text-link')}. Библиотека ${ext('Leaflet','/assets/leaflet-LICENSE.txt','text-link')}.</p><h2>Шрифты</h2><p>${ext('Cormorant Garamond','/assets/cormorant-OFL.txt','text-link')} и ${ext('Manrope','/assets/manrope-OFL.txt','text-link')}.</p></section>`
