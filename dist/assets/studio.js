@@ -4,7 +4,7 @@
     image.src = src
     image.alt = alt
     if (!reduced.matches) image.animate([
-      {opacity:.5, clipPath:'inset(0 0 0 5%)'}, {opacity:1, clipPath:'inset(0)'}
+      {opacity:.5}, {opacity:1}
     ], {duration:340,easing:'ease-out'})
   }
 
