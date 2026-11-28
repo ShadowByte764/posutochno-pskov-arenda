@@ -69,14 +69,41 @@ function landmark(place) {
 }
 
 const featured = apartments[0]
+const faq = questions.map(([question, answer, apartmentIds = []]) => {
+  const related = apartmentIds.map(id => {
+    const apt = apartments.find(apartment => apartment.id === id)
+    return `<a class="text-link" href="${pathFor(apt)}">${esc(apt.street)}</a>`
+  })
+  return `<details><summary>${esc(question)}</summary><p>${esc(answer)}</p>${related.length ? `<p>${related.join(' · ')}</p>` : ''}</details>`
+}).join('')
 const home = `
 ${opening(featured, pathFor(featured))}
 <section id="apartments" class="shell section catalog"><div class="section-top"><h2>Квартиры посуточно</h2></div>${filters()}<div class="apartment-grid">${apartments.map(catalogCard).join('')}</div><p class="empty-state" hidden>В этом районе нет квартир для такого числа гостей. Выберите другой район или сбросьте фильтры.</p><p class="note">${priceNote}</p></section>
 <section id="map" class="section map-section"><div class="shell"><div class="section-top"><h2>На карте</h2><p>Сравните адреса и постройте маршрут до квартиры.</p></div>${mapBlock(apartments)}</div></section>
 <section id="reviews" class="shell section"><div class="section-top"><h2>Отзывы гостей</h2></div><div class="review-grid home-reviews">${apartments.map(apt => `<div><a href="${pathFor(apt)}#guest-reviews" class="review-address">${apt.street}</a>${review(apt.reviews.find(item => item[2] === 5))}</div>`).join('')}</div></section>
 <section id="pskov" class="section city-section"><div class="shell"><div class="section-top"><h2>Прогулки по Пскову</h2>${ext('Псковский музей-заповедник', 'https://museumpskov.ru/locations', 'text-link')}</div><div class="city-grid">${city.map(landmark).join('')}</div></div></section>
-<section id="contacts" class="shell section contact-section"><div class="section-top"><h2>Контакты</h2></div><div class="contact-layout">${inquiry(apartments,null,phone,tel)}<div class="faq"><h3>Частые вопросы</h3>${questions.map(([question,answer]) => `<details><summary>${question}</summary><p>${answer}</p></details>`).join('')}</div></div></section><div class="mobile-booking"><span>Даты поездки</span><a class="button button-gold" href="#inquiry">Бронирование</a></div>`
-await writeFile('dist/index.html', page({title:'Квартиры посуточно в Пскове — У Татьяны',description:homeDescription,picture:cover(featured),content:home,isHome:true,data:{"@context":"https://schema.org","@type":"ItemList",name:"Посуточные квартиры в Пскове",itemListElement:apartments.map((a,i)=>({"@type":"ListItem",position:i+1,url:origin+pathFor(a),name:a.label}))}}), 'utf8')
+<section id="contacts" class="shell section contact-section"><div class="section-top"><h2>Контакты</h2></div><div class="contact-layout">${inquiry(apartments,null,phone,tel)}<div class="faq"><h3>Частые вопросы</h3>${faq}</div></div></section><div class="mobile-booking"><span>Даты поездки</span><a class="button button-gold" href="#inquiry">Бронирование</a></div>`
+const homeStructuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', url: origin + '/', name: brand, alternateName: 'Квартиры у Татьяны в Пскове' },
+    {
+      '@type': 'ItemList',
+      name: 'Посуточные квартиры в Пскове',
+      itemListElement: apartments.map((apt, index) => ({
+        '@type': 'ListItem', position: index + 1, url: origin + pathFor(apt), name: apt.label
+      }))
+    }
+  ]
+}
+await writeFile('dist/index.html', page({
+  title: 'Квартиры посуточно в Пскове — ' + brand,
+  description: homeDescription,
+  picture: cover(featured),
+  content: home,
+  isHome: true,
+  data: homeStructuredData
+}), 'utf8')
 
 function detail(apt) {
   const frames = photos(apt)
