@@ -4,8 +4,9 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { apartments, brand, city, phone, priceNote, questions, sharedAmenities, tel } from './data.mjs'
 
-const origin = (process.env.SITE_ORIGIN || 'https://shadowbyte764.github.io/posutochno-pskov-arenda').replace(/\/$/, '')
-const basePath = (process.env.BASE_PATH ?? new URL(origin).pathname).replace(/\/$/, '')
+const siteUrl = new URL(process.env.SITE_ORIGIN || 'https://kvartira-pskov.ru')
+const basePath = (process.env.BASE_PATH ?? siteUrl.pathname).replace(/\/+$/, '')
+const origin = siteUrl.origin + basePath
 // Keep readable sources alongside the dependency-free static build.
 for (const [extension, names] of [['css',['site','studio']],['js',['site','studio']]]) {
   const source = (await Promise.all(names.map(name => readFile(`dist/assets/${name}.${extension}`, 'utf8')))).join('\n;\n')

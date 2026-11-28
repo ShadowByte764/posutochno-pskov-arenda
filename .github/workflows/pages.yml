@@ -20,6 +20,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Read GitHub Pages settings
+        id: pages
+        uses: actions/configure-pages@v5
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -28,8 +31,7 @@ jobs:
       - name: Build static pages
         run: node build.mjs
         env:
-          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
-          BASE_PATH: ${{ vars.BASE_PATH || format('/{0}', github.event.repository.name) }}
+          SITE_ORIGIN: https://${{ steps.pages.outputs.host }}${{ steps.pages.outputs.base_path }}
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

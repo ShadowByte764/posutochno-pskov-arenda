@@ -4,7 +4,7 @@
 
 ## Публикация на GitHub Pages
 
-Для этого проекта используй **публичный** репозиторий `posutochno-pskov-arenda` в аккаунте ShadowByte764. Затем в настройках репозитория открой **Settings → Pages → Build and deployment → Source: GitHub Actions**. При каждом push в `main` workflow соберёт и опубликует сайт на `https://shadowbyte764.github.io/posutochno-pskov-arenda/`.
+Для этого проекта используй **публичный** репозиторий `posutochno-pskov-arenda` в аккаунте ShadowByte764. Затем в настройках репозитория открой **Settings → Pages → Build and deployment → Source: GitHub Actions**. При каждом push в `main` workflow соберёт и опубликует сайт по адресу, настроенному в GitHub Pages.
 
 Первый push из папки проекта:
 
@@ -15,7 +15,7 @@ git push -u origin main
 
 Если Git попросит войти, авторизуйся через окно браузера Git Credential Manager. Не вставляй пароль или токен в чат.
 
-Домен подключается отдельно в **Settings → Pages → Custom domain**. После покупки домена у регистратора укажи там домен и добавь DNS-записи, которые покажет GitHub. Затем в **Settings → Secrets and variables → Actions → Variables** задай `SITE_ORIGIN` как `https://твой-домен.ru`, а `BASE_PATH` как `/` и опубликуй изменения повторным push. Сборка обновит canonical и sitemap под домен. Поисковую индексацию настраивай после подключения постоянного домена.
+Домен подключается в **Settings → Pages → Custom domain**. Укажи там домен и добавь DNS-записи, которые покажет GitHub. Затем запусти **Actions → Publish site → Run workflow**. Сборка возьмёт домен и базовый путь из GitHub Pages и обновит ссылки на ресурсы, canonical и sitemap. Поисковую индексацию настраивай после подключения постоянного домена.
 
 GitHub Pages публикует публичную страницу сайта; репозиторий `ShadowByte764.github.io` также будет публичным. Не добавляй в него пароли, ключи или личные документы.
 
@@ -25,7 +25,6 @@ GitHub Pages публикует публичную страницу сайта; 
 
 ```powershell
 npm ci
-$env:BASE_PATH = "/"
 node build.mjs
 python -m http.server 8426 --bind 127.0.0.1 --directory dist
 ```

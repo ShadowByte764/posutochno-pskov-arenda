@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://shadowbyte764.github.io/posutochno-pskov-arenda/sitemap.xml
+Sitemap: https://kvartira-pskov.ru/sitemap.xml
