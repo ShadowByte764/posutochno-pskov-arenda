@@ -48,7 +48,7 @@ class PageLinks(HTMLParser):
         for candidate in (attrs.get("srcset") or "").split(","):
             if candidate.strip():
                 check_url(candidate.split()[0], self.page_url, resource=True)
-        for key in ("data-film", "data-frames"):
+        for key in ("data-film", "data-frames", "data-photos"):
             for filename in (attrs.get(key) or "").split(","):
                 check_url(filename, assets_url, resource=True)
 
@@ -68,7 +68,7 @@ for name in ("stays.min.css", "leaflet.css"):
     css = (dist / "assets" / name).read_text(encoding="utf-8")
     for reference in re.findall(r"url\(\s*['\"]?([^\s'\")]+)", css):
         check_url(reference, assets_url + name, resource=True)
-for name in ("leaflet.js", "pskov-map.geojson", "film.min.js", "blue-hour.glb"):
+for name in ("leaflet.js", "pskov-map.geojson", "film.min.js", "architecture.min.js", "motion-shared.js", "bronze-portal.glb"):
     check_url(name, assets_url, resource=True)
 
 sitemap = ElementTree.parse(dist / "sitemap.xml")

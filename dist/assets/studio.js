@@ -14,7 +14,7 @@ function animatePhoto(host, oldPhoto, incoming, direction, contain) {
   loadFilm().then(film => {
     if (reduced.matches || performance.now() - animated > 150 || !host.isConnected) return
     if (film?.transitionPhoto({ host, oldImage:oldPhoto, newImage:incoming, direction, contain })) return
-    host.animate([{clipPath: direction > 0 ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)'}, {clipPath:'inset(0)'}], {
+    host.animate([{transform:'perspective(1200px) rotateY(' + direction*9 + 'deg)', opacity:.6}, {transform:'none',opacity:1}], {
       duration:400, easing:'cubic-bezier(.24,.78,.22,1)'
     })
   })
@@ -31,19 +31,6 @@ async function swapPhoto(image, source, alt, direction = 1) {
   image.src = source
   image.alt = alt
   animatePhoto(image.parentElement, oldPhoto, incoming, direction, true)
-}
-if (!reduced.matches) {
-  const stage = document.querySelector('[data-scene]')
-  if (stage && navigator.connection?.saveData !== true) {
-    const launch = () => {
-      if (!reduced.matches && stage.getBoundingClientRect().bottom > 0) {
-        loadFilm().then(film => film?.room(stage)).catch(() => {})
-      }
-    }
-    const poster = stage.querySelector('img')
-    if (poster.complete) setTimeout(launch, 200)
-    else poster.addEventListener('load', () => setTimeout(launch, 200), { once:true })
-  }
 }
 
 (() => {
@@ -71,6 +58,7 @@ if (!reduced.matches) {
       const dir = Number(control.dataset.dir)
       index = (index+dir+frames.length)%frames.length
       swapPhoto(img, new URL(frames[index],mapSource).href, descriptions[index], dir)
+      img.dataset.frame = String(index)
       switcher.querySelector('span').textContent = (index+1) + ' / ' + frames.length
     })
   }
@@ -170,7 +158,7 @@ if (!reduced.matches) {
       await incoming.decode()
       if (turn !== storiesTurn) return
       const direction = stories.indexOf(next) > stories.indexOf(previous) ? 1 : -1
-      animatePhoto(incoming.parentElement,previousImage,incoming,direction,false)
+      animatePhoto(incoming.parentElement,previousImage,incoming,direction,true)
       next.querySelector('.city-copy').animate([
         {clipPath:'inset(100% 0 0 0)',transform:'translateY(26px)'},
         {clipPath:'inset(0)',transform:'none'}
@@ -239,7 +227,7 @@ if (!reduced.matches) {
     cursor.setAttribute('aria-hidden','true')
     document.body.append(cursor)
     document.addEventListener('pointermove', event => {
-      const stage = event.target.closest('.opening-stage,.card-image,.city-picture,.gallery-stage')
+      const stage = event.target.closest('.entrance-stage,.card-image,.city-picture,.gallery-stage')
       const action = event.target.closest('a,button')
       cursor.classList.toggle('active', !!stage && event.pointerType === 'mouse' && !reduced.matches)
       cursor.classList.toggle('engaged', !!action)

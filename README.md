@@ -37,8 +37,11 @@ python -m http.server 8426 --bind 127.0.0.1 --directory dist
 - `data.mjs` — квартиры, цены, телефон, удобства, условия, отзывы и тексты о городе.
 - `build.mjs` — шаблоны страниц, координаты карты, общие блоки и SEO. После изменения запустить сборку.
 - `dist/assets/site.css` и `dist/assets/studio.css` — оформление.
-- `studio.mjs` и `dist/assets/studio.js` — первый экран, навигация по квартирам и достопримечательностям, форма дат. `dist/assets/site.js` — меню, полноэкранная галерея и карта.
-- `motion/film.mjs` — камера Three.js, освещение и GLSL-переходы. Сборка упаковывает модуль локально, без CDN. `model-room.py` — исходник 3D-интерьера, запускается командой `blender -b -P model-room.py`. Для мобильного запасного изображения из рендера 1480×920 вырезан прямоугольник (585, 30, 1285, 920), уменьшенный до 620×788.
+- `architecture.mjs` — разметка первого экрана, пространственной галереи и полноэкранного просмотра.
+- `dist/assets/studio.js` — фильтры, каталог, достопримечательности и форма дат. `dist/assets/site.js` — меню, галереи страниц квартир и карта.
+- `dist/assets/architecture.css` и `dist/assets/architecture.js` — оформление сцен, взаимодействие с отзывами и полноэкранная галерея главной.
+- `motion/architecture.mjs` и `motion/ribbon.mjs` — постановка сцен, камера Three.js, GSAP ScrollTrigger, Lenis, свет и бронзовая цепь. `motion/film.mjs` — GLSL-переходы между фотографиями.
+- `motion/model-portal.py` — исходник портала для перехода к фотографиям города. Blender экспортирует его командой `blender -b -P motion/model-portal.py` в `dist/assets/bronze-portal.glb`. Для сборки сайта Blender не требуется.
 - `dist/assets/` — готовые фотографии и локальные файлы Leaflet. Имена фотографий квартир: `<id>-<номер>.webp`.
 - `credits.json` — авторство и лицензии городских фотографий.
 
