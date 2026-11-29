@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { opening, walk, filmDialog } from './architecture.mjs'
 import { build, transform } from 'esbuild'
 import { filters, inquiry, icon, photoAlt } from './studio.mjs'
@@ -25,6 +26,27 @@ for (const [extension, names] of [['css',['site','studio','architecture']],['js'
   const result = await transform(extension==='css' ? source.replace(/\n;\n/g,'\n') : source, {loader:extension,minify:true,target:'es2020',charset:'utf8'})
   await writeFile(`dist/assets/stays.min.${extension}`,result.code)
 }
+const fingerprints = new Map()
+const fingerprint = content => createHash('sha256').update(content).digest('hex').slice(0, 12)
+const sharedName = 'motion-shared.js'
+const sharedVersion = fingerprint(await readFile('dist/assets/' + sharedName))
+for (const filename of ['architecture.min.js', 'film.min.js']) {
+  const path = 'dist/assets/' + filename
+  const source = await readFile(path, 'utf8')
+  const versioned = source.replaceAll('"' + './' + sharedName + '"', '"./' + sharedName + '?v=' + sharedVersion + '"')
+  await writeFile(path, versioned)
+  fingerprints.set(filename, fingerprint(versioned))
+}
+const classicPath = 'dist/assets/stays.min.js'
+const classic = await readFile(classicPath, 'utf8')
+const versionedClassic = classic
+  .replaceAll('architecture.min.js', 'architecture.min.js?v=' + fingerprints.get('architecture.min.js'))
+  .replaceAll('film.min.js', 'film.min.js?v=' + fingerprints.get('film.min.js'))
+await writeFile(classicPath, versionedClassic)
+fingerprints.set('stays.min.js', fingerprint(versionedClassic))
+fingerprints.set('stays.min.css', fingerprint(await readFile('dist/assets/stays.min.css')))
+const bundleUrl = filename => '/assets/' + filename + '?v=' + fingerprints.get(filename)
+
 const assets = (await readdir('dist/assets')).sort((first, second) => first.localeCompare(second, 'en', { numeric: true }))
 const geo = {
   zapadnaya: [57.8162198, 28.2833260],
@@ -64,7 +86,7 @@ const footer = isHome => `<footer><div class="shell footer-inner"><a href="/" cl
 function page({title, description, picture, content, pathname = '/', isHome = false, data = null}) {
   const canonical = origin + pathname
   const schema = data ? `<script type="application/ld+json">${JSON.stringify(data)}</script>` : ''
-  const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="website"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="${brand}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${origin + picture}"><meta name="twitter:card" content="summary_large_image"><link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/assets/stays.min.css"><link rel="stylesheet" href="/assets/leaflet.css"><script defer src="/assets/stays.min.js"></script>${schema}</head><body class="${isHome ? 'home' : 'apartment'}">${header(isHome)}<main id="main">${content}</main>${footer(isHome)}</body></html>`
+  const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="website"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="${brand}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${origin + picture}"><meta name="twitter:card" content="summary_large_image"><link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="${bundleUrl('stays.min.css')}"><link rel="stylesheet" href="/assets/leaflet.css"><script defer src="${bundleUrl('stays.min.js')}"></script>${schema}</head><body class="${isHome ? 'home' : 'apartment'}">${header(isHome)}<main id="main">${content}</main>${footer(isHome)}</body></html>`
   return basePath ? html.replace(/(href|src|data-src)="\//g, `$1="${basePath}/`) : html
 }
 
